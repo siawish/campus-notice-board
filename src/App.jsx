@@ -42,9 +42,14 @@ function App() {
     });
 
     fetchNotices();
-    setupRealtimeSubscription();
+    
+    // Setup realtime subscription
+    const cleanup = setupRealtimeSubscription();
 
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      cleanup();
+    };
   }, []);
 
   const fetchNotices = async () => {
@@ -61,8 +66,9 @@ function App() {
   };
 
   const setupRealtimeSubscription = () => {
-    const channel = supabase
-      .channel('notices-channel')
+    const channel = supabase.channel('notices-channel');
+    
+    channel
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notices' }, (payload) => {
         if (payload.eventType === 'INSERT') {
           setNotices((current) => [payload.new, ...current]);
@@ -71,6 +77,10 @@ function App() {
         }
       })
       .subscribe();
+    
+    return () => {
+      supabase.removeChannel(channel);
+    };
   };
 
   const handleAuth = async (e) => {
